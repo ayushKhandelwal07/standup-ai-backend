@@ -3,6 +3,7 @@ import z from "zod";
 import { Team, User } from "../Database/models";
 import { authenticate, AuthRequest } from "../middleware/auth";
 import crypto from "crypto";
+import mongoose from "mongoose";
 
 const router = Router();
 
@@ -69,17 +70,18 @@ router.post("/create", authenticate, async (req: AuthRequest, res) => {
     }
 
     // Create new team
+    const userId = user._id as mongoose.Types.ObjectId;
     const team = new Team({
       name,
       description,
       code: teamCode!,
-      members: [user._id],
+      members: [userId],
     });
 
     await team.save();
 
     // Update user's team
-    user.team = team._id;
+    user.team = team._id as mongoose.Types.ObjectId;
     await user.save();
 
     res.status(201).json({
@@ -138,16 +140,17 @@ router.post("/join", authenticate, async (req: AuthRequest, res) => {
     }
 
     // Check if user is already a member
-    if (team.members.some((memberId) => memberId.toString() === user._id.toString())) {
+    const userId = user._id as mongoose.Types.ObjectId;
+    if (team.members.some((memberId) => memberId.toString() === userId.toString())) {
       return res.status(400).json({ error: "User is already a member of this team" });
     }
 
     // Add user to team
-    team.members.push(user._id);
+    team.members.push(userId);
     await team.save();
 
     // Update user's team
-    user.team = team._id;
+    user.team = team._id as mongoose.Types.ObjectId;
     await user.save();
 
     res.json({

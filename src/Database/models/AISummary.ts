@@ -6,6 +6,14 @@ export interface IAISummary extends Document {
   summary: string;
   keyHighlights: string[];
   commonBlockers: string[];
+  collaborationSuggestions: Array<{
+    members: string[];
+    reason: string;
+  }>;
+  risks: Array<{
+    description: string;
+    severity: "low" | "medium" | "high";
+  }>;
   standupEntries: mongoose.Types.ObjectId[];
   createdAt: Date;
   updatedAt: Date;
@@ -35,6 +43,21 @@ const AISummarySchema = new Schema<IAISummary>(
       {
         type: String,
         trim: true,
+      },
+    ],
+    collaborationSuggestions: [
+      {
+        members: [String],
+        reason: String,
+      },
+    ],
+    risks: [
+      {
+        description: String,
+        severity: {
+          type: String,
+          enum: ["low", "medium", "high"],
+        },
       },
     ],
     standupEntries: [

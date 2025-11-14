@@ -7,6 +7,13 @@ export interface IStandupEntry extends Document {
   yesterdayWork: string;
   todayPlan: string;
   blockers: string;
+  aiAnalysis?: {
+    keyTasks: string[];
+    isVague: boolean;
+    vagueSuggestions: string[];
+    emotionalTone: "frustrated" | "overwhelmed" | "positive" | "neutral" | "stressed";
+    summary: string;
+  };
   createdAt: Date;
   updatedAt: Date;
 }
@@ -37,6 +44,16 @@ const StandupEntrySchema = new Schema<IStandupEntry>(
       type: String,
       trim: true,
       default: "None",
+    },
+    aiAnalysis: {
+      keyTasks: [String],
+      isVague: Boolean,
+      vagueSuggestions: [String],
+      emotionalTone: {
+        type: String,
+        enum: ["frustrated", "overwhelmed", "positive", "neutral", "stressed"],
+      },
+      summary: String,
     },
   },
   {

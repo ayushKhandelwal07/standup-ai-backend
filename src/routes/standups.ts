@@ -3,6 +3,7 @@ import z from "zod";
 import mongoose from "mongoose";
 import { StandupEntry, AISummary, User, Team } from "../Database/models";
 import { authenticate, AuthRequest } from "../middleware/auth";
+import { analyzeIndividualStandup, analyzeTeamStandups } from "../services/aiService";
 
 const router = Router();
 
@@ -43,6 +44,19 @@ router.post("/", authenticate, async (req: AuthRequest, res) => {
     });
 
     await standup.save();
+
+    // Trigger individual AI analysis asynchronously
+    analyzeIndividualStandup({
+      yesterdayWork,
+      todayPlan,
+      blockers: blockers || "None",
+      userName: user.name,
+    })
+      .then((analysis) => {
+        standup.aiAnalysis = analysis;
+        standup.save().catch((err) => console.error("Error saving AI analysis:", err));
+      })
+      .catch((err) => console.error("Error in AI analysis:", err));
 
     res.status(201).json({
       message: "Standup entry created successfully",
@@ -141,6 +155,19 @@ router.put("/today", authenticate, async (req: AuthRequest, res) => {
 
     await standup.save();
 
+    // Trigger individual AI analysis asynchronously after update
+    analyzeIndividualStandup({
+      yesterdayWork,
+      todayPlan,
+      blockers: blockers || "None",
+      userName: user.name,
+    })
+      .then((analysis) => {
+        standup.aiAnalysis = analysis;
+        standup.save().catch((err) => console.error("Error saving AI analysis:", err));
+      })
+      .catch((err) => console.error("Error in AI analysis:", err));
+
     res.json({
       message: "Standup entry updated successfully",
       standup,
@@ -235,28 +262,22 @@ router.post("/team/analyze", authenticate, async (req: AuthRequest, res) => {
       });
     }
 
-    // TODO: Implement AI analysis logic here
-    // For now, create a basic summary
-    const summary = `Team standup summary for ${standups.length} members`;
-    const keyHighlights: string[] = [];
-    const commonBlockers: string[] = [];
+    // Prepare standups data for AI analysis
+    const standupsData = standups.map((standup: any) => ({
+      userName: standup.user?.name || "Unknown",
+      yesterdayWork: standup.yesterdayWork,
+      todayPlan: standup.todayPlan,
+      blockers: standup.blockers || "None",
+    }));
 
-    // Check for common blockers
-    const blockersMap = new Map<string, number>();
-    standups.forEach((standup) => {
-      if (standup.blockers && standup.blockers !== "None") {
-        blockersMap.set(
-          standup.blockers,
-          (blockersMap.get(standup.blockers) || 0) + 1
-        );
-      }
-    });
+    // Generate AI team analysis
+    const aiAnalysis = await analyzeTeamStandups(standupsData);
 
-    blockersMap.forEach((count, blocker) => {
-      if (count > 1) {
-        commonBlockers.push(blocker);
-      }
-    });
+    const summary = aiAnalysis.summary;
+    const keyHighlights = aiAnalysis.keyHighlights;
+    const commonBlockers = aiAnalysis.commonBlockers;
+    const collaborationSuggestions = aiAnalysis.collaborationSuggestions;
+    const risks = aiAnalysis.risks;
 
     // Check if summary already exists
     const existingSummary = await AISummary.findOne({
@@ -272,6 +293,8 @@ router.post("/team/analyze", authenticate, async (req: AuthRequest, res) => {
       existingSummary.summary = summary;
       existingSummary.keyHighlights = keyHighlights;
       existingSummary.commonBlockers = commonBlockers;
+      existingSummary.collaborationSuggestions = collaborationSuggestions;
+      existingSummary.risks = risks;
       existingSummary.standupEntries = standups.map((s) => s._id as mongoose.Types.ObjectId);
       await existingSummary.save();
 
@@ -288,6 +311,8 @@ router.post("/team/analyze", authenticate, async (req: AuthRequest, res) => {
       summary,
       keyHighlights,
       commonBlockers,
+      collaborationSuggestions,
+      risks,
       standupEntries: standups.map((s) => s._id as mongoose.Types.ObjectId),
     });
 
