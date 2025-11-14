@@ -235,6 +235,39 @@ router.get("/team/today", authenticate, async (req: AuthRequest, res) => {
   }
 });
 
+// Get saved team analysis for today
+router.get("/team/analyze", authenticate, async (req: AuthRequest, res) => {
+  try {
+    const user = await User.findById(req.user?.id);
+    if (!user || !user.team) {
+      return res.status(400).json({ error: "User must be in a team" });
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
+
+    const savedAnalysis = await AISummary.findOne({
+      team: user.team,
+      date: {
+        $gte: today,
+        $lt: tomorrow,
+      },
+    }).sort({ createdAt: -1 });
+
+    if (!savedAnalysis) {
+      return res.status(404).json({ error: "No saved analysis found for today" });
+    }
+
+    res.json({
+      summary: savedAnalysis,
+    });
+  } catch (error: any) {
+    console.error("Error fetching saved analysis:", error);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // Generate AI analysis for team standups
 router.post("/team/analyze", authenticate, async (req: AuthRequest, res) => {
   try {
@@ -296,6 +329,10 @@ router.post("/team/analyze", authenticate, async (req: AuthRequest, res) => {
       existingSummary.collaborationSuggestions = collaborationSuggestions;
       existingSummary.risks = risks;
       existingSummary.standupEntries = standups.map((s) => s._id as mongoose.Types.ObjectId);
+      // Ensure date is normalized
+      const summaryDate = new Date();
+      summaryDate.setHours(0, 0, 0, 0);
+      existingSummary.date = summaryDate;
       await existingSummary.save();
 
       return res.json({
@@ -304,10 +341,13 @@ router.post("/team/analyze", authenticate, async (req: AuthRequest, res) => {
       });
     }
 
-    // Create new summary
+    // Create new summary with normalized date (start of day)
+    const summaryDate = new Date();
+    summaryDate.setHours(0, 0, 0, 0);
+    
     const aiSummary = new AISummary({
       team: user.team,
-      date: new Date(),
+      date: summaryDate,
       summary,
       keyHighlights,
       commonBlockers,
