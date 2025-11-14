@@ -1,17 +1,32 @@
 import { ChatOpenAI } from "@langchain/openai";
 import { z } from "zod";
 
-// Initialize LangChain ChatOpenAI
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY || "";
+// Initialize LangChain ChatOpenAI with OpenRouter
+const OPENROUTER_MODEL ="meta-llama/llama-3.1-8b-instruct";
+const OPENROUTER_URL =  "https://openrouter.ai/api/v1";
 
-if (!OPENAI_API_KEY) {
-  console.warn("Warning: OPENAI_API_KEY not found in environment variables");
+const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY;
+if (!OPENROUTER_API_KEY) {
+  throw new Error("OPENROUTER_API_KEY is missing. Add it to .env");
 }
 
+// Remove /chat/completions from URL if present (LangChain needs base URL)
+const baseURL = OPENROUTER_URL.replace("/chat/completions", "");
+
+
 const llm = new ChatOpenAI({
-  model: "gpt-4o-mini",
+  model: OPENROUTER_MODEL,
   temperature: 0.3,
-  openAIApiKey: OPENAI_API_KEY,
+  openAIApiKey: OPENROUTER_API_KEY,
+  configuration: {
+    baseURL: baseURL,
+    defaultHeaders: {
+      'HTTP-Referer': process.env.OPENROUTER_REFERER || 'http://localhost:3000',
+      'X-Title': 'AI-Powered Daily Standup Assistant',
+      'Authorization': `Bearer ${OPENROUTER_API_KEY}`,
+      'Content-Type': 'application/json'
+    },
+  },
 });
 
 // Individual Standup Analysis Schema
@@ -68,7 +83,14 @@ Please analyze this standup and:
 4. Detect the emotional tone (frustrated, overwhelmed, positive, neutral, stressed) based on language and context
 5. Provide a brief summary of the standup entry
 
-Be thorough and provide actionable insights.`;
+Be thorough and provide actionable insights. Return your response as valid JSON matching this schema:
+{
+  "keyTasks": ["task1", "task2"],
+  "isVague": false,
+  "vagueSuggestions": [],
+  "emotionalTone": "positive",
+  "summary": "Brief summary here"
+}`;
 
     const result = await structuredLLM.invoke(prompt);
     return result;
@@ -125,7 +147,14 @@ Please analyze these standups and provide:
 4. Identify risks with severity levels (e.g., "3 people blocked on same API" = high, "multiple critical blockers" = medium, "team overload" = high)
 5. Key highlights - important achievements, milestones, positive developments, or wins
 
-Be insightful and provide actionable recommendations.`;
+Be insightful and provide actionable recommendations. Return your response as valid JSON matching this schema:
+{
+  "summary": "Team summary paragraph",
+  "commonBlockers": ["blocker1", "blocker2"],
+  "collaborationSuggestions": [{"members": ["name1", "name2"], "reason": "reason here"}],
+  "risks": [{"description": "risk description", "severity": "high"}],
+  "keyHighlights": ["highlight1", "highlight2"]
+}`;
 
     const result = await structuredLLM.invoke(prompt);
     return result;
