@@ -204,6 +204,87 @@ router.get("/history", authenticate, async (req: AuthRequest, res) => {
   }
 });
 
+// Get all standup dates for streak calculation
+router.get("/dates", authenticate, async (req: AuthRequest, res) => {
+  try {
+    const user = await User.findById(req.user?.id);
+    if (!user || !user.team) {
+      return res.status(400).json({ error: "User must be in a team" });
+    }
+
+    // Get all standup entries for the user
+    const standups = await StandupEntry.find({
+      user: user._id,
+      team: user.team,
+    })
+      .select("date")
+      .sort({ date: -1 });
+
+    // Extract unique dates (normalize to start of day)
+    const dateSet = new Set<string>();
+    standups.forEach((standup) => {
+      const date = new Date(standup.date);
+      date.setHours(0, 0, 0, 0);
+      dateSet.add(date.toISOString().split("T")[0]);
+    });
+
+    const dates = Array.from(dateSet).sort().reverse();
+
+    // Calculate current streak
+    let currentStreak = 0;
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const todayStr = today.toISOString().split("T")[0];
+
+    // Check if today has a standup
+    if (dates.includes(todayStr)) {
+      currentStreak = 1;
+      // Count consecutive days backwards from today
+      let checkDate = new Date(today);
+      checkDate.setDate(checkDate.getDate() - 1);
+      
+      while (true) {
+        const checkDateStr = checkDate.toISOString().split("T")[0];
+        if (dates.includes(checkDateStr)) {
+          currentStreak++;
+          checkDate.setDate(checkDate.getDate() - 1);
+        } else {
+          break;
+        }
+      }
+    } else {
+      // If today doesn't have a standup, check yesterday
+      const yesterday = new Date(today);
+      yesterday.setDate(yesterday.getDate() - 1);
+      const yesterdayStr = yesterday.toISOString().split("T")[0];
+      
+      if (dates.includes(yesterdayStr)) {
+        currentStreak = 1;
+        let checkDate = new Date(yesterday);
+        checkDate.setDate(checkDate.getDate() - 1);
+        
+        while (true) {
+          const checkDateStr = checkDate.toISOString().split("T")[0];
+          if (dates.includes(checkDateStr)) {
+            currentStreak++;
+            checkDate.setDate(checkDate.getDate() - 1);
+          } else {
+            break;
+          }
+        }
+      }
+    }
+
+    res.json({
+      dates,
+      currentStreak,
+      totalDays: dates.length,
+    });
+  } catch (error) {
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 // Get team standups for today
 router.get("/team/today", authenticate, async (req: AuthRequest, res) => {
   try {
