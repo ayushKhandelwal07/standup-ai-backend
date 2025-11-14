@@ -34,7 +34,7 @@ const IndividualAnalysisSchema = z.object({
   keyTasks: z.array(z.string()).describe("List of key tasks mentioned in the standup"),
   isVague: z.boolean().describe("Whether the standup update is too vague"),
   vagueSuggestions: z.array(z.string()).describe("Suggestions for making vague updates more specific"),
-  emotionalTone: z.enum(["frustrated", "overwhelmed", "positive", "neutral", "stressed"]).describe("Detected emotional tone"),
+  emotionalTone: z.enum(["frustrated", "overwhelmed", "positive"]).describe("Detected emotional tone"),
   summary: z.string().describe("Brief summary of the standup entry"),
 });
 
@@ -80,7 +80,7 @@ Please analyze this standup and:
 1. Extract all key tasks mentioned (be specific and actionable)
 2. Determine if the update is too vague (e.g., "worked on stuff", "fixing bugs", "making progress", "doing things")
 3. If vague, provide specific suggestions for improvement (be constructive and helpful)
-4. Detect the emotional tone (frustrated, overwhelmed, positive, neutral, stressed) based on language and context
+4. Detect the emotional tone (frustrated, overwhelmed, or positive) based on language and context
 5. Provide a brief summary of the standup entry
 
 Be thorough and provide actionable insights. Return your response as valid JSON matching this schema:
@@ -101,7 +101,7 @@ Be thorough and provide actionable insights. Return your response as valid JSON 
       keyTasks: [],
       isVague: false,
       vagueSuggestions: [],
-      emotionalTone: "neutral",
+      emotionalTone: "positive",
       summary: "Analysis unavailable",
     };
   }

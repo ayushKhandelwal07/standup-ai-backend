@@ -11,7 +11,7 @@ export interface IStandupEntry extends Document {
     keyTasks: string[];
     isVague: boolean;
     vagueSuggestions: string[];
-    emotionalTone: "frustrated" | "overwhelmed" | "positive" | "neutral" | "stressed";
+    emotionalTone: "frustrated" | "overwhelmed" | "positive";
     summary: string;
   };
   createdAt: Date;
@@ -51,7 +51,7 @@ const StandupEntrySchema = new Schema<IStandupEntry>(
       vagueSuggestions: [String],
       emotionalTone: {
         type: String,
-        enum: ["frustrated", "overwhelmed", "positive", "neutral", "stressed"],
+        enum: ["frustrated", "overwhelmed", "positive"],
       },
       summary: String,
     },
